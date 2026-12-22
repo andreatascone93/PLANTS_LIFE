@@ -153,14 +153,20 @@ const HABITS = {
   },
   // Canapa: fusto, rami opposti, foglie palmate e, in fioritura, le cime.
   hemp(o, r, add) {
-    const stage = o.stage ?? 1; // 0 piantina, 1 vegetativa, 2 fioritura
-    const H = stage ? o.h : o.h * 0.3, nodes = stage ? o.nodes : 3;
+    // Fasi: 0 germinazione, 1 piantina, 2 crescita, 3 prefioritura, 4 fioritura, 5 maturazione
+    const phase = o.stage ?? 4, stage = phase > 1 ? 1 : 0, buds = phase > 2;
+    const H = phase === 0 ? 17 : phase === 1 ? 32 : phase === 2 ? o.h * 0.72 : o.h, nodes = phase === 0 ? 0 : phase === 1 ? 3 : phase === 2 ? Math.max(4, o.nodes - 1) : o.nodes;
+    const swell = { 3: 0.45, 4: 1, 5: 1.16 }[phase] || 0;
+    const ripe = { 3: { patch: '#fbf6d8' }, 5: { patch: '#a8552a', dark: '#4b5b36' } }[phase];
+    const budPal = { ...o.budPal, ...ripe };
     const main = add.stem({ h: UP, len: H, w: stage ? 4.6 : 2, w1: stage ? 2 : 1.3, kind: 'stem', flex: 0.2 });
-    const fan = (st, s, a, side, len, z) => add.leaf({ stem: st, s, a, pet: len * 0.42, len, ba: side * 0.35, side, z, blade: o.blade, tilt: 0.8 + r() * 0.2, pg: 0.16, bg: 0.2, pw: 1.3 });
+    if (!stage) for (const side of [1, -1]) add.leaf({ stem: main, s: phase ? 0.3 : 0.97, a: side * 1.2, pet: 2, len: phase ? 10 : 13, ba: side * 0.15, side, z: 0.3, blade: ['simple', { shape: 'round', w: 0.75, veins: 0 }], tilt: 0.9, pg: 0.05, bg: 0.1, pw: 1.2 });
+    if (!phase) for (const a of [0.35, -0.35]) add.leaf({ stem: main, s: 1, a, pet: 1, len: 8, ba: 0, side: Math.sign(a), z: 0.4, blade: ['canapa', { n: 1, w: 0.2, teeth: 4 }], tilt: 0.9, pw: 1 });
+    const fan = (st, s, a, side, len, z) => add.leaf({ stem: st, s, a, pet: len * 0.42, len, ba: side * 0.35, side, z, blade: o.blade, old: phase === 5 ? 1 - s * 0.6 : 0, tilt: 0.8 + r() * 0.2, pg: 0.16, bg: 0.2, pw: 1.3 });
     for (let i = 0; i < nodes; i++) {
       const t = (i + 0.7) / nodes;
       for (const side of [1, -1]) {
-        const len = lerp(o.len[1], o.len[0], t) * (stage ? 1 : 0.62) * (0.9 + r() * 0.2);
+        const len = lerp(o.len[1], o.len[0], t) * (stage ? 1 : 0.55) * (0.9 + r() * 0.2);
         fan(main, t, side * lerp(1.25, 0.75, t), side, len, r() * 0.9 - 0.45);
         if (stage && t < 0.86) {
           const bl = lerp(o.branch[1], o.branch[0], t);
@@ -168,12 +174,12 @@ const HABITS = {
           fan(b, 0.55, side * 0.8, side, len * 0.72, r() - 0.5);
           fan(b, 0.98, side * 0.5, side, len * 0.66, 0.2);
           fan(b, 0.98, -side * 0.6, -side, len * 0.6, 0.1);
-          if (stage > 1) add.leaf({ stem: b, s: 0.86, a: 0, pet: 0, len: 21 * o.bud, ba: 0, side, z: 0.7, blade: 'cima', pal: o.budPal, tilt: 1, bg: 0, bloom: 1 });
+          if (buds) add.leaf({ stem: b, s: 0.86, a: 0, pet: 0, len: 21 * o.bud * swell, ba: 0, side, z: 0.7, blade: 'cima', pal: budPal, tilt: 1, bg: 0, bloom: 1 });
         }
       }
     }
-    for (const a of [0.45, -0.5, 0.05]) fan(main, 1, a, Math.sign(a), o.len[0] * (stage ? 0.85 : 0.55), 0.3);
-    if (stage > 1) add.leaf({ stem: main, s: 0.82, a: 0, pet: 0, len: 46 * o.bud, ba: 0, side: 1, z: 0.9, blade: 'cima', pal: o.budPal, tilt: 1, bg: 0, bloom: 1 });
+    if (phase) for (const a of [0.45, -0.5, 0.05]) fan(main, 1, a, Math.sign(a), o.len[0] * (stage ? 0.85 : 0.55), 0.3);
+    if (buds) add.leaf({ stem: main, s: 0.82, a: 0, pet: 0, len: 46 * o.bud * swell, ba: 0, side: 1, z: 0.9, blade: 'cima', pal: budPal, tilt: 1, bg: 0, bloom: 1 });
   },
 };
 
@@ -283,7 +289,7 @@ function taper(c, sp, w0, w1) {
 
 function drawLeaf(c, l, rig, st, pose) {
   const b = l.b, m = l.map, pal = l.pal ? { ...rig.pal, ...l.pal } : rig.pal, small = l.len * pose.scale < 24 || l.lite;
-  const sick = clamp((pose.pale || 0) * (0.5 + l.hue)) , dry = clamp(l.d * 0.55);
+  const sick = clamp((pose.pale || 0) * (0.5 + l.hue) + (l.old || 0) * l.hue * 0.9) , dry = clamp(l.d * 0.55);
   const tone = (h) => mix(mix(h, '#e3cf52', sick * 0.72), '#a08a4e', dry * 0.62);
   const jitter = (l.hue - 0.5) * (l.lite ? 0.12 : 0.28) + (l.tone || 0) - (l.z < 0 ? 0.16 : 0);
   const baseC = tone(jitter < 0 ? mix(pal.base, pal.dark || '#0b3a29', -jitter * 1.6) : mix(pal.base, pal.light, jitter * 1.2));

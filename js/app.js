@@ -1,6 +1,7 @@
 import { SPECIES, byId } from './species.js';
 import { STYLES } from './engine.js';
-import { TASKS, MEDIA, POTS, LIGHTS, SIZES, STAGES, DAY, dayOf, dateOf, intervalOf, tasksOf, healthOf, planOf, toICS } from './care.js';
+import { TASKS, MEDIA, POTS, LIGHTS, SIZES, DAY, dayOf, dateOf, intervalOf, tasksOf, healthOf, planOf, toICS } from './care.js';
+import { PHASES, LAST, DRAIN, phaseIndex, phaseInfo, phaseEnd, setPhase, timeline, guideOf, nextVolume, readingNote, literText } from './hemp.js';
 import { db, save, saved, newPlant, parseBackup } from './store.js';
 import { mount, clearStage, setPose, play } from './stage.js';
 
@@ -8,6 +9,8 @@ const $ = (s, r = document) => r.querySelector(s), view = $('#view');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const plantOf = (id) => db.plants.find((p) => p.id === id);
+const isoDay = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+const comma = (v) => String(v).replace('.', ',');
 const nameOf = (p) => p.nick || byId[p.species].name;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -21,6 +24,7 @@ const ICON = {
   turn: '<path d="M12 4a8 8 0 0 1 7.7 5.800L22 9l-2.5 5.500L14.7 11l2.8-.6A5.8 5.8 0 0 0 6.9 9.300L5 8.200A8 8 0 0 1 12 4ZM4.5 9.5 9.3 13l-2.8.6a5.8 5.8 0 0 0 10.6 1.100l1.9 1.100A8 8 0 0 1 4.3 14.200L2 15l2.5-5.500Z"/>',
   check: '<path d="M10.5 3a7.5 7.5 0 0 1 6 12l4.3 4.3-1.6 1.6-4.3-4.300A7.5 7.5 0 1 1 10.5 3Zm0 2.200a5.3 5.3 0 1 0 0 10.6 5.3 5.3 0 0 0 0-10.600Zm0 1.800c1.5 0 2.5 1.2 2.5 3.300S12 14 10.5 14 8 12.5 8 10.3 9 7 10.5 7Z"/>',
   repot: '<path d="M4 11h16v3h-1.200L17.5 22h-11L5.2 14H4v-3Zm7-1V7C8 7.2 6.2 5.6 6 2.5 9 2.3 11 3.5 11.8 5.8 12.5 4 14.5 2.6 18 3c-.2 3.2-2 4.7-5 4.700V10h-2Z"/>',
+  phase: '<path d="M11 21v-6.200C6.8 14.8 4 12 4 7.500c4 0 6.5 1.5 7.6 4.300C12 7 14.8 4 20 3.500c.2 6-2.5 9.3-7 10V21h-2Z"/>',
   add: '<path d="M10.7 4h2.600v6.700H20v2.600h-6.700V20h-2.600v-6.700H4v-2.600h6.700V4Z"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -36,7 +40,7 @@ const everyText = (d) => (d >= 300 ? 'circa ogni 18 mesi, a primavera' : d === 1
 
 /* ---------- disegni ---------- */
 const cv = (kind, id, extra = '') => `<canvas data-${kind}="${esc(id)}" role="img" ${extra}></canvas>`;
-const lookOf = (p) => ({ species: p.species, seed: p.id, size: p.size, pot: p.look ?? 0, stage: byId[p.species].hemp ? +p.stage : undefined });
+const lookOf = (p) => ({ species: p.species, seed: p.id, size: p.size, pot: p.look ?? 0, stage: byId[p.species].hemp ? Math.min(LAST - 1, phaseIndex(p)) : undefined });
 function paint(root = view) {
   const hour = new Date().getHours(), style = db.settings.style, night = hour < 6 || hour >= 20;
   for (const el of root.querySelectorAll('canvas[data-plant],canvas[data-mini],canvas[data-hero]')) {
@@ -47,7 +51,11 @@ function paint(root = view) {
   }
   for (const el of root.querySelectorAll('canvas[data-species]')) {
     const s = byId[el.dataset.species]; el.setAttribute('aria-label', `Illustrazione: ${s.name}`);
-    mount(el, { species: s.id, seed: s.id, size: 'L', pot: SPECIES.indexOf(s), stage: s.hemp ? 2 : undefined, style, pose: {}, still: !el.dataset.live, hero: !!el.dataset.live, hour, key: el.dataset.live ? 'specie-' + s.id : undefined });
+    mount(el, { species: s.id, seed: s.id, size: 'L', pot: SPECIES.indexOf(s), stage: s.hemp ? 4 : undefined, style, pose: {}, still: !el.dataset.live, hero: !!el.dataset.live, hour, key: el.dataset.live ? 'specie-' + s.id : undefined });
+  }
+  for (const el of root.querySelectorAll('canvas[data-phase]')) {
+    const [species, seed, i, pot] = el.dataset.phase.split('|'); el.setAttribute('aria-label', `Illustrazione della fase ${PHASES[i].name.toLowerCase()}`);
+    mount(el, { species, seed, size: 'M', pot: +pot, stage: +i, style, pose: {}, still: true });
   }
   for (const el of root.querySelectorAll('canvas[data-style-demo]')) mount(el, { species: 'monstera-thai', seed: 'demo', size: 'L', pot: 1, style: el.dataset.styleDemo, pose: { droop: 0 }, hero: true, hour: 11, key: 'demo-' + el.dataset.styleDemo });
 }
@@ -63,8 +71,8 @@ const PAGES = {
       : n ? `Oggi ${n === 1 ? 'c’è una cura' : `ci sono ${n} cure`} da fare.` : 'Tutto fatto, oggi le piante non hanno bisogno di niente.';
     return `<header class="top"><div><h1>${hello}, serra</h1><p class="soft">${line}</p></div>${n && !unknown ? '<a class="btn push" href="#cure">Vedi le cure</a>' : ''}</header>
 <section class="house"><div class="shelves">${db.plants.map((p) => {
-      const h = healthOf(p, today), t = tasksOf(p, today).find((x) => x.type === 'water' || x.type === 'feed'), bad = ['dry', 'thirst', 'wet', 'cold', 'hot'].includes(h.key);
-      const sub = h.key === 'ok' || h.key === 'sleep' ? `${h.key === 'sleep' ? 'Dorme, ' : ''}acqua ${whenText(t.due)}` : h.label;
+      const h = healthOf(p, today), t = tasksOf(p, today).find((x) => x.type === 'water' || x.type === 'feed'), bad = ['dry', 'thirst', 'wet', 'cold', 'hot', 'humid'].includes(h.key);
+      const sub = t && (h.key === 'ok' || h.key === 'sleep') ? `${h.key === 'sleep' ? 'Dorme, ' : ''}acqua ${whenText(t.due)}` : h.label;
       return `<a class="pot" href="#pianta-${p.id}">${cv('plant', p.id)}<span class="plank"><span class="tag">${esc(nameOf(p))}<em class="${bad ? 'bad' : ''}">${cap(sub)}</em></span></span></a>`;
     }).join('')}<a class="pot add" href="#erbario">${icon('add')}Aggiungi una pianta</a></div></section>${saved ? '' : '<p class="panel" style="margin-top:18px">Questo browser non permette di salvare i dati: chiudendo la pagina andranno persi.</p>'}`;
   },
@@ -74,31 +82,33 @@ const PAGES = {
     const s = byId[p.species], today = dayOf(), h = healthOf(p, today), tasks = tasksOf(p, today), w = tasks.find((t) => t.type === 'water' || t.type === 'feed');
     const due = new Set(tasks.filter((t) => t.due <= today).map((t) => t.type));
     const wi = intervalOf(p, 'water', today), fe = intervalOf(p, 'feed', today);
-    const acts = ['water', 'feed', ...(s.care.clean ? ['clean'] : []), ...(s.care.mist ? ['mist'] : []), ...(intervalOf(p, 'turn', today).days ? ['turn'] : []), 'check', 'repot'];
+    const acts = [...(s.hemp ? [] : ['water', 'feed']), ...(s.care.clean ? ['clean'] : []), ...(s.care.mist ? ['mist'] : []), ...(intervalOf(p, 'turn', today).days ? ['turn'] : []), 'check', 'repot'];
+    const ideal = s.hemp ? phaseInfo(p) : { temp: s.care.temp, hum: [s.care.hum, 85] };
     const range = (v, lo, hi, a, b) => { const f = (x) => Math.max(0, Math.min(100, (x - a) / (b - a) * 100)); return `<div class="meter"><i style="left:${f(lo)}%;width:${f(hi) - f(lo)}%"></i>${v == null ? '' : `<b style="left:calc(${f(v)}% - 2px)"></b>`}</div>`; };
     return `<div class="hero">${cv('hero', id)}<a class="btn back" href="#serra">Serra</a></div>
 <header class="name"><div><h1>${esc(nameOf(p))}</h1><i>${esc(s.latin)}</i><br><span class="mood ${h.key}">${h.label}</span><p style="margin-top:8px">${h.text}</p></div><a class="btn alt push" href="#modifica-${id}">Modifica scheda</a></header>
 <div class="stack">
 ${h.key === 'new' ? `<section class="panel ask"><h2>Quando ha bevuto l’ultima volta?</h2><div class="row" style="margin-top:14px">${[['Oggi', 0], ['2-3 giorni fa', 3], ['Una settimana fa', 7], ['Più di 10 giorni fa', 12]].map(([t, d]) => `<button class="btn" data-act="last" data-d="${d}">${t}</button>`).join('')}</div><p style="margin-top:12px">Non lo sai? Infila un dito nel terriccio. Prima di bagnare deve asciugare: ${s.care.dry}.</p></section>` : ''}
-<section class="acts" aria-label="Registra una cura">${acts.map((t) => `<button data-act="do" data-t="${t}" class="${due.has(t) && !(w?.unknown && t === w.type) ? 'due' : ''}">${icon(t)}${TASKS[t].name}</button>`).join('')}</section>
-${!w.unknown && w.due <= today ? `<section class="panel row"><p style="flex:1 1 240px">Il terriccio è ancora umido? Rimando di qualche giorno e allungo un po’ l’intervallo.</p><button class="btn alt" data-act="moist">È ancora umido</button></section>` : ''}
-<section class="panel"><h2>E se non la annaffi?</h2><p class="soft" style="margin-top:4px">Trascina e guarda come cambia il disegno.</p><input type="range" id="ahead" min="0" max="${Math.min(90, Math.round(wi.days * (s.care.water[0] >= 13 ? 3 : 2.4)))}" value="0" aria-label="Giorni senza acqua"><p id="aheadText"><strong>Oggi:</strong> ${h.label.toLowerCase()}</p></section>
+${s.hemp ? hempPanels(p, w, today) : ''}
+${p.phase === 'done' ? '' : `<section class="acts" aria-label="Registra una cura">${acts.map((t) => `<button data-act="do" data-t="${t}" class="${due.has(t) && !(w?.unknown && t === w.type) ? 'due' : ''}">${icon(t)}${TASKS[t].name}</button>`).join('')}</section>`}
+${w && !w.unknown && w.due <= today ? `<section class="panel row"><p style="flex:1 1 240px">Il terriccio è ancora umido? Rimando di qualche giorno e allungo un po’ l’intervallo.</p><button class="btn alt" data-act="moist">È ancora umido</button></section>` : ''}
+${p.phase === 'done' ? '' : `<section class="panel"><h2>E se non la annaffi?</h2><p class="soft" style="margin-top:4px">Trascina e guarda come cambia il disegno.</p><input type="range" id="ahead" min="0" max="${Math.min(90, Math.round(wi.days * (s.care.water[0] >= 13 ? 3 : 2.4)))}" value="0" aria-label="Giorni senza acqua"><p id="aheadText"><strong>Oggi:</strong> ${h.label.toLowerCase()}</p></section>`}
 <div class="two">
-<section class="panel"><h2>La sua routine</h2><ul class="list">${tasks.map((t) => `<li><span class="icon">${icon(t.type)}</span><div><strong>${TASKS[t.type].name}</strong><br><small class="soft">${cap(everyText(t.type === 'feed' ? fe.days : t.days))}${t.type === 'feed' ? `, acqua ogni ${t.days}` : ''}</small></div><span class="when ${t.due < today ? 'late' : ''}">${t.unknown ? 'controlla oggi' : whenText(t.due)}</span></li>`).join('')}${fe.days ? '' : `<li><span class="icon">${icon('feed')}</span><div><strong>Concime</strong><br><small class="soft">${cap(fe.paused)}</small></div></li>`}</ul>
-<p style="margin-top:8px"><small>Acqua ogni ${wi.days} giorni: si parte da ${wi.base} per la specie e la stagione${wi.why.length ? ', poi ' + wi.why.map(([t, k]) => `${esc(t)} ${k > 0 ? '+' : '−'}${Math.abs(k)}%`).join(', ') : ''}. È una stima: prima di bagnare deve asciugare: ${s.care.dry}.</small></p></section>
+${p.phase === 'done' ? '' : `<section class="panel"><h2>La sua routine</h2><ul class="list">${tasks.map((t) => `<li><span class="icon">${icon(t.type)}</span><div><strong>${TASKS[t.type].name}</strong><br><small class="soft">${t.type === 'phase' ? 'Data stimata: decide la pianta' : cap(everyText(t.type === 'feed' ? fe.days : t.days))}${t.type === 'feed' ? `, acqua ogni ${t.days}` : ''}</small></div><span class="when ${t.due < today ? 'late' : ''}">${t.unknown ? 'controlla oggi' : whenText(t.due)}</span></li>`).join('')}${fe.days ? '' : `<li><span class="icon">${icon('feed')}</span><div><strong>Concime</strong><br><small class="soft">${cap(fe.paused)}</small></div></li>`}</ul>
+<p style="margin-top:8px"><small>Acqua ogni ${wi.days} giorni: si parte da ${wi.base} per ${s.hemp ? 'questa fase' : 'la specie e la stagione'}${wi.why.length ? ', poi ' + wi.why.map(([t, k]) => `${esc(t)} ${k > 0 ? '+' : '−'}${Math.abs(k)}%`).join(', ') : ''}. È una stima: prima di bagnare deve asciugare: ${s.care.dry}.</small></p></section>`}
 <section class="panel"><h2>Ambiente</h2>
-<div style="margin-top:14px"><strong>${p.temp == null ? 'Temperatura da misurare' : `${p.temp} °C`}</strong> <span class="soft">ideale ${s.care.temp[0]}-${s.care.temp[1]} °C</span>${range(p.temp, ...s.care.temp, 5, 38)}</div>
-<div style="margin-top:14px"><strong>${p.hum == null ? 'Umidità da misurare' : `${p.hum}% di umidità`}</strong> <span class="soft">${s.hemp ? 'ideale 40-65%' : `meglio sopra il ${s.care.hum}%`}</span>${range(p.hum, s.care.hum, s.hemp ? 65 : 85, 0, 100)}</div>
+<div style="margin-top:14px"><strong>${p.temp == null ? 'Temperatura da misurare' : `${p.temp} °C`}</strong> <span class="soft">ideale ${ideal.temp.join('-')} °C</span>${range(p.temp, ...ideal.temp, 5, 38)}</div>
+<div style="margin-top:14px"><strong>${p.hum == null ? 'Umidità da misurare' : `${p.hum}% di umidità`}</strong> <span class="soft">${s.hemp ? `ideale ${ideal.hum.join('-')}% in questa fase` : `meglio sopra il ${s.care.hum}%`}</span>${range(p.hum, ...ideal.hum, 0, 100)}</div>
 <form class="row" data-form="env" style="margin-top:14px;flex-wrap:nowrap;align-items:end"><label>°C<input id="envT" inputmode="decimal" value="${p.temp ?? ''}" placeholder="21"></label><label>Umidità %<input id="envH" inputmode="decimal" value="${p.hum ?? ''}" placeholder="50"></label><button class="btn">Salva</button></form>
 <p style="margin-top:16px">${s.tip}</p>${s.care.toxic ? '<p class="soft" style="margin-top:8px"><small>Tossica se ingerita: tienila lontana da bambini e animali.</small></p>' : ''}${p.note ? `<p style="margin-top:12px;white-space:pre-line">${esc(p.note)}</p>` : ''}</section></div>
-<section class="panel"><h2>Diario</h2>${p.log.length ? `<ul class="list">${[...p.log].sort((a, b) => b.d - a.d).slice(0, 12).map((e) => `<li><span class="icon">${icon(e.t)}</span><div><strong>${cap(TASKS[e.t].done)}</strong><br><small class="soft">${cap(fmt(dayOf(e.d)))}</small></div><button class="btn alt" data-act="unlog" data-d="${e.d}" data-t="${e.t}" aria-label="Togli dal diario">Togli</button></li>`).join('')}</ul>` : '<p class="soft" style="margin-top:8px">Qui comparirà ogni cura che registri.</p>'}</section>
+<section class="panel"><h2>Diario</h2>${p.log.length ? `<ul class="list">${[...p.log].sort((a, b) => b.d - a.d).slice(0, 12).map((e) => `<li><span class="icon">${icon(e.t)}</span><div><strong>${cap(TASKS[e.t].done)}</strong><br><small class="soft">${cap(fmt(dayOf(e.d)))}${details(e)}</small></div><button class="btn alt" data-act="unlog" data-d="${e.d}" data-t="${e.t}" aria-label="Togli dal diario">Togli</button></li>`).join('')}</ul>` : '<p class="soft" style="margin-top:8px">Qui comparirà ogni cura che registri.</p>'}</section>
 </div>`;
   },
 
   cure() {
-    const today = dayOf(), now = dueNow(), plan = planOf(db.plants, today, 21).filter((t) => t.day > today);
+    const today = dayOf(), now = planOf(db.plants, today, 0), plan = planOf(db.plants, today, 21).filter((t) => t.day > today);
     const days = new Map(); for (const t of plan) days.set(t.day, [...(days.get(t.day) || []), t]);
-    const job = (t, live) => { const p = plantOf(t.plant); return `<div class="job"><a href="#pianta-${p.id}">${cv('mini', p.id)}<span><strong>${esc(nameOf(p))}</strong>${t.unknown ? 'Controlla il terriccio' : TASKS[t.type].name}${t.late ? `, <b>${whenText(today - t.late)}</b>` : ''}</span></a>${live ? (t.unknown ? `<a class="btn alt" style="flex:none" href="#pianta-${p.id}">Apri</a>` : `<button class="btn" data-act="quick" data-id="${p.id}" data-t="${t.type}">Fatto</button>`) : ''}</div>`; };
+    const job = (t, live) => { const p = plantOf(t.plant); return `<div class="job"><a href="#pianta-${p.id}">${cv('mini', p.id)}<span><strong>${esc(nameOf(p))}</strong>${t.unknown ? 'Controlla il terriccio' : TASKS[t.type].name}${t.how && !t.unknown ? `, ${t.how}` : ''}${t.late ? `, <b>${whenText(today - t.late)}</b>` : ''}</span></a>${live ? (t.unknown || t.type === 'phase' || t.how ? `<a class="btn alt" style="flex:none" href="#pianta-${p.id}">Apri</a>` : `<button class="btn" data-act="quick" data-id="${p.id}" data-t="${t.type}">Fatto</button>`) : ''}</div>`; };
     return `<header class="top"><div><h1>Cure</h1><p class="soft">Oggi e le prossime tre settimane, se segui la routine.</p></div></header>
 <section class="day"><h2>Oggi</h2>${now.length ? now.map((t) => job(t, 1)).join('') : '<p class="panel">Niente da fare. Goditi le foglie.</p>'}</section>
 ${[...days].map(([d, l]) => `<section class="day"><h2>${cap(d - today === 1 ? 'domani' : fmt(d))}</h2>${l.map((t) => job(t)).join('')}</section>`).join('')}`;
@@ -119,13 +129,14 @@ ${[...days].map(([d, l]) => `<section class="day"><h2>${cap(d - today === 1 ? 'd
     return `<div class="hero">${cv('species', id, 'data-live="1"')}<a class="btn back" href="#erbario">Erbario</a></div>
 <header class="name"><div><h1>${s.name}</h1><i>${s.latin}</i></div><a class="btn push" href="#nuova-${id}">Aggiungi alla serra</a></header>
 <div class="stack"><section class="panel"><dl class="facts">
-<div><dt>Acqua d’estate</dt><dd>ogni ${c.water[0]} giorni</dd></div><div><dt>Acqua d’inverno</dt><dd>ogni ${c.water[1]} giorni</dd></div>
+${s.hemp ? `<div><dt>Ciclo dal seme</dt><dd>circa ${Math.round(PHASES.reduce((n, _, i) => n + phaseInfo({ species: id }, i).days, 0) / 7)} settimane</dd></div><div><dt>Acqua</dt><dd>ogni 3-4 giorni, secondo la fase</dd></div>` : `<div><dt>Acqua d’estate</dt><dd>ogni ${c.water[0]} giorni</dd></div><div><dt>Acqua d’inverno</dt><dd>ogni ${c.water[1]} giorni</dd></div>`}
 <div><dt>Prima deve asciugare</dt><dd>${c.dry}</dd></div><div><dt>Luce</dt><dd>${c.light}</dd></div><div><dt>Temperatura</dt><dd>${c.temp[0]}-${c.temp[1]} °C</dd></div>
-<div><dt>Umidità</dt><dd>${s.hemp ? '40-65%' : `sopra il ${c.hum}%`}</dd></div><div><dt>Concime</dt><dd>ogni ${c.feed} giorni${s.hemp ? '' : ', da marzo a ottobre'}</dd></div><div><dt>Se ingerita</dt><dd>${c.toxic ? 'tossica' : 'non tossica'}</dd></div></dl></section>
+<div><dt>Umidità</dt><dd>${s.hemp ? 'dal 75% al 40%, calando' : `sopra il ${c.hum}%`}</dd></div><div><dt>Concime</dt><dd>${s.hemp ? 'una volta sì e una no, dalla crescita alla fioritura' : `ogni ${c.feed} giorni, da marzo a ottobre`}</dd></div><div><dt>Se ingerita</dt><dd>${c.toxic ? 'tossica' : 'non tossica'}</dd></div></dl></section>
+${s.hemp ? `<section class="panel"><h2>Le fasi</h2><div class="phases">${PHASES.map((f, i) => `<div>${cv('phase', `${id}|${id}|${i}|${SPECIES.indexOf(s) % 6}`)}<strong>${f.name}</strong><small>circa ${phaseInfo({ species: id }, i).days} giorni</small></div>`).join('')}</div></section><section class="panel"><p>Prima di coltivare controlla la legge del tuo Paese. In Italia, senza autorizzazione, coltivare cannabis è in linea di principio un reato, anche in casa.</p></section>` : ''}
 <section class="panel"><p>${s.tip}</p><p class="soft" style="margin-top:10px"><small>I giorni sono indicativi, per un vaso medio. L’app li adatta a vaso, luce, stagione e clima della tua pianta.</small></p></section></div>`;
   },
 
-  nuova: (id) => (byId[id] ? form(newPlant({ species: id, light: byId[id].care.light === 'bassa' ? 'bassa' : byId[id].care.light, look: db.plants.length }), true) : missing()),
+  nuova: (id) => (byId[id] ? form(newPlant({ species: id, light: byId[id].care.light, ...(byId[id].hemp ? { light: 'lampada', phase: 'germ', phaseStart: dayOf(), phaseLog: {} } : {}), look: db.plants.length }), true) : missing()),
   modifica: (id) => (plantOf(id) ? form(plantOf(id), false) : missing()),
 
   opzioni() {
@@ -141,6 +152,29 @@ ${[...days].map(([d, l]) => `<section class="day"><h2>${cap(d - today === 1 ? 'd
 };
 const missing = () => '<header class="top"><h1>Questa pianta non c’è più</h1></header><a class="btn" href="#serra">Torna alla serra</a>';
 
+const details = (e) => [e.ml && literText(e.ml), e.ph != null && `pH ${comma(e.ph)}`, e.ec != null && `EC ${comma(e.ec)}`, e.drain && DRAIN[e.drain][0].toLowerCase()].filter(Boolean).map((t) => `, ${t}`).join('');
+
+function hempPanels(p, w, today) {
+  const f = phaseInfo(p), i = phaseIndex(p), line = timeline(p, today), pot = (p.look ?? 0) % 6, short = (d) => dateOf(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  const strip = `<div class="phases">${line.map((x, k) => `<button data-act="phase" data-v="${x.id}" ${k === i ? 'aria-current="step"' : ''}>${cv('phase', `${p.species}|${p.id}|${k}|${pot}`)}<strong>${x.name}</strong><small>${x.day == null ? 'passata' : x.state === 'next' ? `verso il ${short(x.day)}` : `dal ${short(x.day)}`}</small></button>`).join('')}</div>`;
+  if (i >= LAST) return `<section class="panel"><h2>Le fasi</h2>${strip}<p class="soft" style="margin-top:10px"><small>Hai chiuso per sbaglio? Tocca la fase in cui si trova.</small></p></section>`;
+  const nextId = PHASES[i + 1]?.id || 'done', nextName = PHASES[i + 1]?.name.toLowerCase(), ripe = today >= phaseEnd(p), left = phaseEnd(p) - today;
+  const type = state.mix?.id === p.id ? state.mix.type : w.type, g = guideOf(p, type, Math.max(today, w.due)), hum = f.hum.join('-');
+  const head = w.unknown ? 'controlla oggi' : whenText(w.due, today);
+  return `<section class="panel" id="irriga"><div class="row"><h2>Prossima irrigazione</h2><span class="when push ${w.late ? 'late' : ''}">${head}</span></div>
+<div class="seg" style="margin:14px 0">${['water', 'feed'].map((t) => `<button data-act="mix" data-v="${t}" aria-pressed="${t === type}">${TASKS[t].name}</button>`).join('')}</div>
+<dl class="facts"><div><dt>Quantità</dt><dd>${g.hydro ? 'fino al livello' : g.ml ? literText(g.ml) : 'da calcolare'}</dd></div><div><dt>pH dell’acqua</dt><dd>${g.ph.map(comma).join('-')}</dd></div><div><dt>Concime</dt><dd>${g.feed ? 'metà dose' : 'no'}</dd></div></dl>
+${g.liters || g.hydro ? '' : '<form class="row" data-form="liters" style="margin-top:14px;align-items:end;flex-wrap:nowrap"><label style="flex:1">Quanti litri tiene il vaso?<input id="w-liters" inputmode="decimal" placeholder="11"></label><button class="btn">Calcola</button></form>'}
+<p style="margin-top:14px">${type === w.type ? g.why : g.feed ? 'Il piano prevedeva solo acqua: concima solo se le foglie sono pallide.' : 'Va bene anche solo acqua: il concime slitta alla prossima.'}</p>
+<ol>${g.steps.map((t) => `<li>${t}</li>`).join('')}</ol>
+<form data-form="irrigate" data-type="${type}"><div class="form"><label>Acqua data, in ml<input id="w-ml" name="ml" inputmode="decimal" value="${g.ml ?? ''}" placeholder="Facoltativa"></label><label>Drenaggio<select id="w-drain" name="drain"><option value="">Non ho guardato</option>${Object.entries(DRAIN).map(([k, t]) => `<option value="${k}">${t[0]}</option>`).join('')}</select></label><label>pH misurato<input id="w-ph" name="ph" inputmode="decimal" placeholder="Facoltativo"></label><label>EC misurata, in mS/cm<input id="w-ec" name="ec" inputmode="decimal" placeholder="Facoltativa"></label></div><button class="btn" style="margin-top:16px;width:100%">${icon(type)}Registra irrigazione</button></form>
+<p class="soft" style="margin-top:12px"><small>Il volume è una stima sui litri del vaso. Se mi dici com’è andato il drenaggio, correggo quello successivo.</small></p></section>
+<section class="panel"><h2>${f.name}, giorno ${Math.max(1, today - p.phaseStart + 1)}</h2><p style="margin-top:6px">${f.note}</p>${strip}
+<p style="margin-top:14px"><strong>${nextName ? `Pronta per la fase di ${nextName} quando:` : 'Alla fine:'}</strong> ${nextName ? f.next : 'quando la raccogli, chiudi il ciclo.'} ${ripe ? '' : `Di solito ${left === 1 ? 'manca 1 giorno' : `mancano circa ${left} giorni`}.`}</p>
+<p class="soft" style="margin-top:6px">Luce ${f.light}, ${f.temp.join('-')} °C, umidità ${hum}%.</p>
+<div class="row" style="margin-top:14px"><button class="btn ${ripe ? '' : 'alt'}" data-act="phase" data-v="${nextId}">${nextName ? `È passata a ${nextName}` : 'Chiudi il ciclo'}</button>${ripe ? '<button class="btn alt" data-act="notyet">Non ancora</button>' : ''}</div></section>`;
+}
+
 function form(p, fresh) {
   const s = byId[p.species], d = { ...p, ...(state.draft?.for === (fresh ? 'n' + p.species : p.id) ? state.draft.v : {}) };
   const opts = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${String(v) === k ? 'selected' : ''}>${Array.isArray(t) ? t[0] : t}</option>`).join('');
@@ -149,8 +183,8 @@ function form(p, fresh) {
   const sel = (k, o) => `<select id="f-${k}" name="${k}">${opts(o, d[k])}</select>`;
   return `<header class="top"><div><h1>${fresh ? 'Nuova pianta' : 'Modifica scheda'}</h1><i>${s.name}</i></div></header>
 <form data-form="plant" data-id="${fresh ? '' : p.id}" data-species="${p.species}" data-draft="${fresh ? 'n' + p.species : p.id}" class="stack">
-<section class="panel"><h2>Chi è</h2><div class="form">${f('nick', 'Nome', 'Se vuoi dargliene uno', inp('nick', s.name))}${f('size', 'Taglia', 'Cambia anche il disegno', sel('size', SIZES))}${f('height', 'Altezza in cm', '', inp('height', 'Facoltativa', 'decimal'))}${s.hemp ? f('stage', 'Fase', '', sel('stage', STAGES)) : ''}</div></section>
-<section class="panel"><h2>Come vive</h2><div class="form">${f('potCm', 'Diametro del vaso in cm', 'Conta molto per l’acqua', inp('potCm', 'Per esempio 18', 'decimal'))}${f('pot', 'Materiale del vaso', '', sel('pot', POTS))}${f('medium', 'Coltivata in', '', sel('medium', MEDIA))}${f('light', 'Luce', `Per lei l’ideale è: ${s.care.light}`, sel('light', LIGHTS))}${f('room', 'Stanza', '', inp('room', 'Soggiorno'))}</div></section>
+<section class="panel"><h2>Chi è</h2><div class="form">${f('nick', 'Nome', 'Se vuoi dargliene uno', inp('nick', s.name))}${f('size', 'Taglia', 'Cambia anche il disegno', sel('size', SIZES))}${f('height', 'Altezza in cm', '', inp('height', 'Facoltativa', 'decimal'))}${s.hemp ? f('phase', 'Fase', '', sel('phase', { ...Object.fromEntries(PHASES.map((x) => [x.id, x.name])), done: 'Ciclo concluso' })) + f('phaseDay', 'In questa fase dal', '', `<input id="f-phaseDay" name="phaseDay" type="date" value="${esc(d.phaseDay || isoDay(p.phaseStart))}">`) : ''}</div></section>
+<section class="panel"><h2>Come vive</h2><div class="form">${s.hemp ? f('potL', 'Litri del vaso', 'Servono per calcolare quanta acqua dare', inp('potL', 'Per esempio 11', 'decimal')) : f('potCm', 'Diametro del vaso in cm', 'Conta molto per l’acqua', inp('potCm', 'Per esempio 18', 'decimal'))}${f('pot', 'Materiale del vaso', '', sel('pot', POTS))}${f('medium', 'Coltivata in', '', sel('medium', MEDIA))}${f('light', 'Luce', `Per lei l’ideale è: ${s.care.light}`, sel('light', LIGHTS))}${f('room', 'Stanza', '', inp('room', 'Soggiorno'))}</div></section>
 <section class="panel"><h2>Che aria tira</h2><div class="form">${f('temp', 'Temperatura in °C', 'Se hai un termometro', inp('temp', `Ideale ${s.care.temp[0]}-${s.care.temp[1]}`, 'decimal'))}${f('hum', 'Umidità in %', 'Se hai un igrometro', inp('hum', `Ideale sopra ${s.care.hum}`, 'decimal'))}</div>
 <label class="tick" style="margin-top:16px"><input type="checkbox" id="f-dormant" name="dormant" ${d.dormant ? 'checked' : ''}><span>È in riposo<br><small>Meno acqua, niente concime finché non togli la spunta</small></span></label>
 <label style="margin-top:16px">Note<textarea id="f-note" name="note" rows="3">${esc(d.note)}</textarea></label></section>
@@ -158,7 +192,7 @@ function form(p, fresh) {
 }
 
 /* ---------- stato e navigazione ---------- */
-const state = { kind: 'tutte', q: '', draft: null, id: null };
+const state = { mix: null, kind: 'tutte', q: '', draft: null, id: null };
 function dueNow() {
   const today = dayOf();
   return db.plants.flatMap((p) => tasksOf(p, today).filter((t) => t.due <= today).map((t) => ({ ...t, plant: p.id }))).sort((a, b) => b.late - a.late);
@@ -169,6 +203,7 @@ function render(top) {
   clearStage(); state.id = id;
   document.documentElement.dataset.style = db.settings.style;
   view.innerHTML = fn(id); paint();
+  const now = $('.phases [aria-current]'); if (now) now.parentNode.scrollLeft = now.offsetLeft - now.parentNode.offsetLeft - (now.parentNode.clientWidth - now.offsetWidth) / 2;
   const tab = { pianta: 'serra', modifica: 'serra', specie: 'erbario', nuova: 'erbario' }[page] || page;
   for (const a of document.querySelectorAll('#nav a')) a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   const n = dueNow().length, b = $('#badge'); b.hidden = !n; b.textContent = n;
@@ -186,15 +221,26 @@ function toast(text, undo) {
 }
 
 // Registra una cura; il disegno la recita prima di cambiare stato.
-function doCare(p, type, when = Date.now(), animate = true) {
-  const before = { log: [...p.log], snooze: p.snooze };
-  p.log.push({ t: type, d: when }); if (type === 'water' || type === 'feed') p.snooze = null;
+function doCare(p, type, when = Date.now(), animate = true, extra = {}, note = '') {
+  const before = { log: [...p.log], snooze: p.snooze, volK: p.volK };
+  if (extra.drain) p.volK = nextVolume(p, extra.drain);
+  p.log.push({ t: type, d: when, ...extra }); if (type === 'water' || type === 'feed') p.snooze = null;
   save();
   if (animate) { const y = scrollY; render(); scrollTo(0, y); play(p.id, type === 'turn' || type === 'check' || type === 'repot' ? 'other' : type, healthOf(p)); } else render();
-  toast(`${nameOf(p)}: ${TASKS[type].done}.`, () => { Object.assign(p, before); commit(); });
+  toast(`${nameOf(p)}: ${TASKS[type].done}. ${note}`.trim(), () => { Object.assign(p, before); commit(); });
+}
+
+// Cambio di fase, con la possibilità di tornare indietro.
+function toPhase(p, id) {
+  const before = structuredClone({ phase: p.phase, phaseStart: p.phaseStart, phaseLog: p.phaseLog, phaseWait: p.phaseWait ?? null }), y = scrollY;
+  setPhase(p, id, dayOf()); save(); render(); scrollTo(0, y); play(p.id, 'other', healthOf(p));
+  toast(id === 'done' ? 'Ciclo concluso.' : `Ora è in fase: ${phaseInfo(p).name.toLowerCase()}.`, () => { Object.assign(p, before); commit(); });
 }
 
 const ACT = {
+  mix(b) { state.mix = { id: state.id, type: b.dataset.v }; const y = scrollY; render(); scrollTo(0, y); },
+  phase(b) { const p = plantOf(state.id); if (b.dataset.v !== p.phase) toPhase(p, b.dataset.v); },
+  notyet() { const p = plantOf(state.id), old = p.phaseWait; p.phaseWait = dayOf() + 4; const y = scrollY; commit(); scrollTo(0, y); toast('Te lo richiedo tra 4 giorni.', () => { p.phaseWait = old; commit(); }); },
   do(b) {
     const hidden = $('.hero').getBoundingClientRect().bottom < innerHeight * 0.4;
     doCare(plantOf(state.id), b.dataset.t);
@@ -251,16 +297,27 @@ document.addEventListener('change', async (e) => {
 });
 function read(f) {
   const v = Object.fromEntries(new FormData(f));
-  for (const k of ['potCm', 'temp', 'hum', 'height']) v[k] = num(v[k]);
-  if (v.stage != null) v.stage = +v.stage;
+  for (const k of ['potCm', 'potL', 'temp', 'hum', 'height']) if (k in v) v[k] = num(v[k]);
   v.dormant = f.elements.dormant.checked;
   return v;
 }
 document.addEventListener('submit', (e) => {
   e.preventDefault(); const f = e.target;
   if (f.dataset.form === 'env') { const p = plantOf(state.id); p.temp = num($('#envT').value); p.hum = num($('#envH').value); commit(); return toast('Ambiente aggiornato.'); }
+  if (f.dataset.form === 'liters') { const p = plantOf(state.id), n = num($('#w-liters').value); if (!(n > 0)) return toast('Scrivi i litri del vaso, per esempio 11.'); p.potL = n; const y = scrollY; commit(); return scrollTo(0, y); }
+  if (f.dataset.form === 'irrigate') {
+    const p = plantOf(state.id), v = Object.fromEntries(new FormData(f)), x = {};
+    for (const k of ['ml', 'ph', 'ec']) if (num(v[k]) != null) x[k] = num(v[k]);
+    if (v.drain) x.drain = v.drain;
+    const type = f.dataset.type, note = readingNote(p, x); state.mix = null;
+    doCare(p, type, Date.now(), true, x, note); return scrollTo({ top: 0, behavior: 'smooth' });
+  }
   const v = read(f); v.nick = v.nick.trim(); state.draft = null;
   let p = plantOf(f.dataset.id);
+  if (v.phase) {
+    const day = Math.min(dayOf(), v.phaseDay ? Date.parse(v.phaseDay) / DAY : dayOf()); delete v.phaseDay;
+    if (p && v.phase !== p.phase) { setPhase(p, v.phase, day === p.phaseStart ? dayOf() : day); } else { v.phaseStart = day; if (!p) v.phaseLog = {}; }
+  }
   if (p) Object.assign(p, v); else { p = newPlant({ species: f.dataset.species, look: db.plants.length, ...v }); db.plants.push(p); }
   save(); location.hash = '#pianta-' + p.id;
 });
@@ -268,7 +325,7 @@ addEventListener('hashchange', () => render(true));
 
 /* ---------- notifiche ---------- */
 async function publishPlan() { // lascia al service worker l'elenco delle cure
-  try { const c = await caches.open('plantslife-dati'); await c.put('./cure.json', new Response(JSON.stringify({ hour: db.settings.hour, list: planOf(db.plants, dayOf(), 14).map((t) => ({ at: dateOf(t.day).getTime() + db.settings.hour * 36e5, text: `${TASKS[t.type].name}: ${nameOf(plantOf(t.plant))}` })) }))); } catch { /* cache non disponibile */ }
+  try { const c = await caches.open('plantslife-dati'); await c.put('./cure.json', new Response(JSON.stringify({ hour: db.settings.hour, list: planOf(db.plants, dayOf(), 14).map((t) => ({ at: dateOf(t.day).getTime() + db.settings.hour * 36e5, text: `${TASKS[t.type].name}: ${nameOf(plantOf(t.plant))}${t.how ? ` (${t.how})` : ''}` })) }))); } catch { /* cache non disponibile */ }
 }
 let shown = 0;
 setInterval(async () => {
