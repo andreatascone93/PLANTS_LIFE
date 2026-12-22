@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it" data-style="gouache">
+<head>
+<meta charset="utf-8">
+<title>Plants Life</title>
+<meta name="claude:search" content="App illustrata in italiano per seguire la cura delle piante di casa e della canapa. Ogni pianta è un disegno animato che si affloscia se ha sete e si rialza quando la annaffi. Contiene un erbario di specie, una routine per ogni pianta, un calendario delle cure e un diario. Verde, botanica, tre stili di illustrazione.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="description" content="La cura delle tue piante, illustrata.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="view" tabindex="-1"></main>
+<nav id="nav" aria-label="Sezioni">
+<a href="#serra"><svg viewBox="0 0 24 24"><path d="M12 2C6.5 4 4 7.5 4 12v9h16v-9c0-4.5-2.5-8-8-10Zm-1 3.200V11H6.100C6.4 8.5 8 6.5 11 5.200ZM6 13h5v6H6v-6Zm7 6v-6h5v6h-5Zm4.9-8H13V5.200c3 1.3 4.6 3.3 4.9 5.800Z"/></svg><span>Serra</span></a>
+<a href="#cure"><svg viewBox="0 0 24 24"><path d="M3 8h2.500l4 3.600V9a3 3 0 0 1 3-3H17a4 4 0 0 1 4 4v3a4 4 0 0 1-3 3.900V20H8v-5.600L2 9.3 3 8Zm15 3v3.500a2 2 0 0 0 1-1.700V10a2 2 0 0 0-1-1.700V11Z"/></svg><span>Cure</span><b id="badge" hidden></b></a>
+<a href="#erbario"><svg viewBox="0 0 24 24"><path d="M20 3C10 3 4.5 7.5 4.5 14c0 1.3.2 2.4.6 3.400L3 20.5 4.6 22l2.3-3c1 .4 2.1.6 3.3.6C17 19.6 21 13 20 3Zm-3.3 4.400C13.6 9 10.3 12 7.7 15.700c.7-4.3 3.9-7.2 9-8.300Z"/></svg><span>Erbario</span></a>
+<a href="#opzioni"><svg viewBox="0 0 24 24"><path d="M4 6h9.200a3 3 0 0 1 5.6 0H20v2h-1.200a3 3 0 0 1-5.6 0H4V6Zm0 10h1.200a3 3 0 0 1 5.6 0H20v2h-9.200a3 3 0 0 1-5.6 0H4v-2Z"/></svg><span>Opzioni</span></a>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Plants Life ha bisogno di JavaScript per disegnare le piante.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
