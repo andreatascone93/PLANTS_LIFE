@@ -30,7 +30,7 @@ const fmt = (day) => dateOf(day).toLocaleDateString('it-IT', { weekday: 'long', 
 function whenText(due, today = dayOf()) {
   const d = due - today;
   if (d < 0) return `in ritardo di ${plural(-d, 'giorno', 'giorni')}`;
-  return d === 0 ? 'oggi' : d === 1 ? 'domani' : d < 21 ? `tra ${d} giorni` : `il ${dateOf(due).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`;
+  return d === 0 ? 'oggi' : d === 1 ? 'domani' : d < 21 ? `tra ${d} giorni` : `il ${dateOf(due).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) })}`;
 }
 const everyText = (d) => (d >= 300 ? 'circa ogni 18 mesi, a primavera' : d === 1 ? 'ogni giorno' : `ogni ${d} giorni`);
 
@@ -63,8 +63,8 @@ const PAGES = {
       : n ? `Oggi ${n === 1 ? 'c’è una cura' : `ci sono ${n} cure`} da fare.` : 'Tutto fatto, oggi le piante non hanno bisogno di niente.';
     return `<header class="top"><div><h1>${hello}, serra</h1><p class="soft">${line}</p></div>${n && !unknown ? '<a class="btn push" href="#cure">Vedi le cure</a>' : ''}</header>
 <section class="house"><div class="shelves">${db.plants.map((p) => {
-      const h = healthOf(p, today), t = tasksOf(p, today)[0], bad = ['dry', 'thirst', 'wet', 'cold', 'hot'].includes(h.key);
-      const sub = h.key === 'ok' || h.key === 'sleep' ? `${h.key === 'sleep' ? 'Dorme, ' : ''}${TASKS[t.type].name.toLowerCase()} ${whenText(t.due)}` : h.label;
+      const h = healthOf(p, today), t = tasksOf(p, today).find((x) => x.type === 'water' || x.type === 'feed'), bad = ['dry', 'thirst', 'wet', 'cold', 'hot'].includes(h.key);
+      const sub = h.key === 'ok' || h.key === 'sleep' ? `${h.key === 'sleep' ? 'Dorme, ' : ''}acqua ${whenText(t.due)}` : h.label;
       return `<a class="pot" href="#pianta-${p.id}">${cv('plant', p.id)}<span class="plank"><span class="tag">${esc(nameOf(p))}<em class="${bad ? 'bad' : ''}">${cap(sub)}</em></span></span></a>`;
     }).join('')}<a class="pot add" href="#erbario">${icon('add')}Aggiungi una pianta</a></div></section>${saved ? '' : '<p class="panel" style="margin-top:18px">Questo browser non permette di salvare i dati: chiudendo la pagina andranno persi.</p>'}`;
   },
