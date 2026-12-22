@@ -72,6 +72,8 @@ const HALF = {
   thin: [[0, 0], [0.12, 0.05], [0.45, 0.065], [0.8, 0.035], [1, 0]],
   strap: [[0, 0.045], [0.12, 0.05], [0.4, 0.062], [0.7, 0.048], [0.92, 0.016], [1, 0]],
   sword: [[0, 0.06], [0.15, 0.068], [0.45, 0.085], [0.75, 0.07], [0.94, 0.025], [1, 0]],
+  cuore: [[0, 0], [0.16, 0.13], [0.46, 0.37], [0.78, 0.49], [1, 0.38], [1.05, 0.17], [0.9, 0]],
+  baston: [[0, 0.04], [0.3, 0.05], [0.7, 0.046], [0.93, 0.028], [1, 0]],
   aloe: [[0, 0.13], [0.15, 0.125], [0.45, 0.095], [0.75, 0.05], [1, 0]],
 };
 
@@ -166,11 +168,11 @@ function palmate(angles, lens, w, teeth) {
 }
 
 const make = {
-  monstera(r, { cuts = 5, depth = 0.6, vari = 0 } = {}) {
-    const b = base('wideheart', 1.04, 7);
+  monstera(r, { cuts = 5, depth = 0.6, vari = 0, shape = 'wideheart', holes: pierced = 1, sector = 0 } = {}) {
+    const b = base(shape, shape === 'wideheart' ? 1.04 : 1.5, 7);
     const out = cuts > 1 ? cutOutline(b.half, b.hw, cuts, depth, r) : b.out[0];
     const holes = [];
-    if (cuts > 3) for (let i = 0; i < cuts - 1; i++) for (const s of [1, -1]) {
+    if (cuts > 3 && pierced) for (let i = 0; i < cuts - 1; i++) for (const s of [1, -1]) {
       if (r() < 0.2) continue;
       const u = lerp(0.13, 0.55, i / (cuts - 2));
       const c = [];
@@ -185,7 +187,11 @@ const make = {
         const s = r() < 0.5 ? 1 : -1, u = r() * 0.6 - 0.05, w = 0.08 + r() * 0.13;
         patches.push({ c: 'patch', p: [[u, 0], [u + w * 0.5, s * 0.16], [u + 0.12, s * 0.33], [u + 0.2, s * 0.6], [u + 0.2 + w, s * 0.58], [u + w * 1.4, s * 0.25], [u + w, 0]] });
       }
-      const n = 74;
+      if (sector) { // Albo: mezze foglie e grandi campiture bianche
+        const s = r() < 0.5 ? 1 : -1, k = r();
+        patches.push({ c: 'patch', p: k < 0.45 ? [[-0.4, 0], [-0.4, s * 0.7], [1, s * 0.7], [1, 0]] : [[0.15, 0], [-0.1, s * 0.3], [0.3, s * 0.7], [0.8, s * 0.6], [0.6, 0]] });
+      }
+      const n = sector ? 18 : 74;
       for (let i = 0; i < n; i++) {
         const u = r() * 1.12 - 0.2, v = (r() * 2 - 1) * 0.48;
         const k = Math.pow(r(), 3.2);
@@ -194,6 +200,102 @@ const make = {
       }
     }
     return { out: [out], holes, mid: [[0.02, 0], [0.97, 0]], veins: laterals(b.hw, Math.max(6, cuts + 1), { from: 0.03, to: 0.76, reach: 0.86, basal: 2 }), patches };
+  },
+  adansonii(r) {
+    const b = base('pothos', 1.05), holes = [];
+    for (let i = 0; i < 5; i++) for (const s of [1, -1]) {
+      const u = 0.08 + i * 0.14, h = b.hw(u + 0.12), L = 0.1 * (h / 0.36) + 0.02, c = [];
+      for (let k = 0; k < 9; k++) { const a = -k / 9 * Math.PI * 2; c.push([Math.cos(a) * L, Math.sin(a) * (0.026 + r() * 0.006)]); }
+      holes.push(rot(c, s * 1.05).map(([x, y]) => [x + u + 0.07, y + s * h * 0.47]));
+    }
+    return { out: b.out, holes, mid: [[0, 0], [0.96, 0]], veins: laterals(b.hw, 6, { reach: 0.9, from: 0, to: 0.7 }), patches: [] };
+  },
+  // Margine di un colore e centro di un altro; `inner` aggiunge un cuore scuro.
+  bordo(r, { shape = 'ellipse', w = 1, k = 0.66, inner = 0 } = {}) {
+    const b = base(shape, w), c = shape === 'oblong' || shape === 'ellipse' ? 0.5 : 0.36;
+    const zone = (q) => b.out[0].map(([u, v]) => { const j = q * (0.94 + r() * 0.12); return [c + (u - c) * j, v * j]; });
+    const patches = [{ c: 'patch', p: zone(k) }]; if (inner) patches.push({ c: 'patch2', p: zone(inner) });
+    return { out: b.out, holes: [], mid: [[0, 0], [0.96, 0]], veins: laterals(b.hw, 6, { reach: 0.86, basal: shape.includes('heart') ? 1 : 0 }), patches };
+  },
+  caladium(r) {
+    const b = make.bordo(r, { shape: 'heart', w: 0.95, k: 0.8 });
+    for (let i = 0; i < 16; i++) { const u = r() * 0.8 - 0.1, v = (r() - 0.5) * 0.66, q = 0.01 + r() * 0.018; b.patches.push({ c: 'base', p: blob(r, u, v, q * 1.4, q, 6, 0.4) }); }
+    return { ...b, bold: 1.7 };
+  },
+  // Macchioline argentate sparse.
+  argento(r, { shape = 'heart', w = 1 } = {}) {
+    const b = base(shape, w), patches = [];
+    for (let i = 0; i < 52; i++) { const u = r() * 0.95 - 0.08, v = (r() * 2 - 1) * b.hw(u) * 0.9, q = 0.007 + Math.pow(r(), 2) * 0.026; patches.push({ c: r() < 0.7 ? 'patch' : 'patch2', p: blob(r, u, v, q * 1.7, q, 6, 0.5) }); }
+    return { out: b.out, holes: [], mid: [[0, 0], [0.96, 0]], veins: [], patches };
+  },
+  // Righe: lungo le nervature, per il lungo (along) o a fasce trasversali (bands).
+  righe(r, { shape = 'ellipse', w = 1, thin = 0, along = 0, bands = 0, two = 0 } = {}) {
+    const b = base(shape, w), patches = [];
+    if (bands) for (let i = 0; i < 15; i++) { const u = 0.07 + i * 0.058, v = b.hw(u) * 0.86, j = (r() - 0.5) * 0.012; patches.push({ c: 'patch', p: [[u, -v], [u + 0.012 + j, 0], [u, v], [u + 0.017, v], [u + 0.03 + j, 0], [u + 0.017, -v]] }); }
+    else if (along) for (const k of two ? [0.52] : [0.24, 0.52, 0.78]) for (const s of [1, -1]) {
+      const p = [], q = [];
+      for (let i = 0; i <= 10; i++) { const u = lerp(0.05, 0.94, i / 10), h = b.hw(u), t = (two ? 0.2 : 0.075) * Math.sin(Math.PI * i / 10); p.push([u, s * h * (k + t)]); q.unshift([u, s * h * (k - t)]); }
+      patches.push({ c: 'patch', p: p.concat(q) });
+    }
+    else for (let i = 0; i < 9; i++) for (const s of [1, -1]) {
+      const u = 0.05 + i * 0.09, e = Math.min(0.96, u + 0.13), v = b.hw(e) * 0.88, t = thin ? 0.008 : 0.02;
+      patches.push({ c: 'patch', p: [[u, s * 0.015], [lerp(u, e, 0.6) - t, s * v * 0.6], [e, s * v], [lerp(u, e, 0.6) + t, s * v * 0.55], [u + t, s * 0.015]] });
+      if (thin) patches.push({ c: 'patch', p: [[u + 0.022, s * 0.015], [lerp(u, e, 0.6) + 0.014, s * v * 0.6], [e + 0.02, s * v * 0.96], [lerp(u, e, 0.6) + 0.03, s * v * 0.55], [u + 0.03, s * 0.015]] });
+    }
+    return { out: b.out, holes: [], mid: bands ? null : [[0, 0], [0.96, 0]], veins: [], patches };
+  },
+  maranta(r) {
+    const b = base('ellipse', 1.2), patches = [];
+    const mid = []; for (let i = 0; i <= 8; i++) { const u = lerp(0.06, 0.9, i / 8); mid.push([u, b.hw(u) * (i % 2 ? 0.16 : 0.3)]); }
+    for (let i = 0; i < 6; i++) for (const s of [1, -1]) { const u = 0.13 + i * 0.12, v = b.hw(u + 0.05); patches.push({ c: 'patch', p: [[u, s * v * 0.36], [u + 0.045, s * v * 0.74], [u + 0.1, s * v * 0.78], [u + 0.075, s * v * 0.36]] }); }
+    patches.push({ c: 'patch2', p: close([[0.03, 0], ...mid, [0.94, 0]]) });
+    return { out: b.out, holes: [], mid: [[0, 0], [0.96, 0]], bold: 1.8, veins: laterals(b.hw, 7, { fwd: 0.12, reach: 0.95 }), patches };
+  },
+  // Macchie irregolari a settori; `warm` scalda alcune foglie, come nel croton.
+  macchie(r, { shape = 'lance', w = 1, warm = 0 } = {}) {
+    const b = base(shape, w), patches = [], hot = warm ? r() : 0;
+    if (hot > 0.55) patches.push({ c: 'patch', p: b.out[0].map(([u, v]) => [u, v * 1.02]) });
+    for (let i = 0; i < 12; i++) { const s = r() < 0.5 ? 1 : -1, u = r() * 0.75, e = u + 0.1 + r() * 0.12, v = b.hw(e), t = 0.012 + r() * 0.035; patches.push({ c: hot > 0.55 ? 'patch2' : r() < 0.65 ? (warm ? 'patch2' : 'patch') : (warm ? 'patch' : 'patch2'), p: [[u, 0], [lerp(u, e, 0.6) - t, s * v * 0.6], [e, s * v], [e + t, s * v * 0.9], [u + t * 2, 0]] }); }
+    return { out: b.out, holes: [], mid: [[0, 0], [0.96, 0]], bold: warm ? 1.7 : 1.1, veins: laterals(b.hw, warm ? 8 : 0 || 2), patches };
+  },
+  cervo() { // fronda biforcuta del platicerio
+    const h = [[0, 0.02], [0.2, 0.05], [0.42, 0.13], [0.62, 0.3], [0.86, 0.42], [0.8, 0.28], [0.96, 0.25], [0.7, 0.14], [0.62, 0.05], [0.8, 0.07], [1, 0.12], [0.88, 0.02], [0.84, 0]];
+    return { out: [chaikin(close(h), 2)], holes: [], mid: [[0, 0], [0.62, 0]], patches: [], veins: [1, -1].map((s) => [[0.4, 0], [0.62, s * 0.2], [0.82, s * 0.36]]) };
+  },
+  segmento() {
+    const h = [[0, 0.1], [0.2, 0.24], [0.32, 0.2], [0.5, 0.28], [0.62, 0.23], [0.84, 0.34], [0.98, 0.2], [0.94, 0]];
+    return { out: [close(h)], holes: [], mid: [[0, 0], [0.95, 0]], veins: [], patches: [] };
+  },
+  pala(r) { // articolo di opunzia, con i ciuffi di glochidi
+    const b = base('round', 0.78), patches = [];
+    for (let i = 0; i < 6; i++) for (let k = -3; k <= 3; k++) { const u = 0.12 + i * 0.15 + (k % 2 ? 0.07 : 0), v = k * 0.1; if (Math.abs(v) < b.hw(u) * 0.86) patches.push({ c: 'patch', p: blob(r, u, v, 0.016, 0.016, 6, 0) }); }
+    return { out: b.out, holes: [], mid: null, veins: [], patches };
+  },
+  oxalis() {
+    const t = [[0, 0], [0.62, 0.52], [0.8, 0.44], [0.76, 0]], out = [], patches = [], veins = [];
+    for (const a of [0, 2.09, -2.09]) { const q = (p) => rot(p, a).map(([u, v]) => [u * 0.62 + 0.42, v * 0.62]); out.push(q(close(t))); patches.push({ c: 'patch', p: q(close([[0.08, 0], [0.4, 0.26], [0.46, 0]])) }); veins.push(q([[0, 0], [0.74, 0]])); }
+    return { out, holes: [], mid: null, veins, patches };
+  },
+  fiore(r, { n = 5, w = 0.42, eye = 0.12 } = {}) {
+    const out = [], veins = [];
+    const h = catmull([[0.04, 0], [0.4, w * 0.72], [0.82, w], [1, w * 0.45], [0.98, 0]], 4);
+    const q = (p, a) => rot(p, a).map(([u, v]) => [u * 0.5 + 0.5, v * 0.5]);
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (n === 2 ? Math.PI / 2 : 0); out.push(q(close(h), a)); veins.push(q([[0.1, 0], [0.62, 0]], a)); }
+    const disc = (k) => { const p = []; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; p.push([0.5 + Math.cos(a) * k, Math.sin(a) * k]); } return p; };
+    return { out, holes: [], mid: null, veins, patches: [{ c: 'patch', p: disc(eye) }, { c: 'patch2', p: disc(eye * 0.45) }] };
+  },
+  fiore2: (r) => make.fiore(r, { n: 2, w: 0.85, eye: 0.13 }),
+  fiore4: (r) => make.fiore(r, { n: 4, w: 0.55, eye: 0.1 }),
+  fiore5: (r) => make.fiore(r, { n: 5, w: 0.5, eye: 0.12 }),
+  fiore6: (r) => make.fiore(r, { n: 6, w: 0.36, eye: 0.1 }),
+  ciclamino() { // petali rivolti all'indietro
+    const p = catmull([[0.12, 0], [0.4, 0.13], [0.8, 0.15], [1, 0]], 4), out = [], veins = [];
+    for (const a of [-0.85, -0.42, 0, 0.42, 0.85]) { out.push(rot(close(p), a)); veins.push(rot([[0.2, 0], [0.8, 0]], a)); }
+    return { out, holes: [], mid: null, veins, patches: [{ c: 'patch', p: blob(() => 0.6, 0.13, 0, 0.09, 0.12, 8, 0) }] };
+  },
+  spataRossa() {
+    const b = base('heart', 1);
+    return { out: b.out, holes: [], mid: null, veins: laterals(b.hw, 4, { basal: 1 }), patches: [{ c: 'patch', p: close([[0, 0], [0.04, 0.045], [0.45, 0.035], [0.54, 0]]) }] };
   },
   pothos(r) {
     const b = base('pothos');
@@ -294,10 +396,12 @@ const make = {
     }
     return { out, veins, patches, holes: [], mid: null };
   },
-  canapa(r, { n = 7, w = 0.075, teeth = 7 } = {}) {
+  canapa(r, { n = 7, w = 0.075, teeth = 7, vari = 0 } = {}) {
     const a = [], l = [], m = (n - 1) / 2;
     for (let i = -m; i <= m; i++) { const k = Math.abs(i) / (m || 1); a.push(Math.sign(i) * Math.pow(k, 0.92) * 2.05); l.push(1 - k * 0.62 + (k > 0 && k < 0.5 ? 0.04 : 0)); }
-    return palmate(a, l, w, teeth);
+    const b = palmate(a, l, w, teeth);
+    if (vari) for (let i = 0; i < n; i++) if (r() < 0.55) { const s = r() * 0.4, e = s + 0.25 + r() * 0.4; b.patches.push({ c: 'patch', p: rot([[s * l[i], 0], [s * l[i], 0.16], [e * l[i], 0.16], [e * l[i], 0]], a[i]) }); }
+    return b;
   },
   anatra() { // Ducksfoot: foglioline fuse in una membrana
     const h = [[0, 0], [-0.13, 0.1], [-0.12, 0.3], [0.08, 0.27], [0.2, 0.52], [0.36, 0.3], [0.62, 0.4], [0.62, 0.17], [1, 0]];

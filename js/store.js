@@ -1,7 +1,10 @@
 // Dati salvati sul dispositivo. Nessun server: tutto resta nel browser.
 const KEY = 'plantslife.v1';
+import { byId } from './species.js';
+import { upgrade } from './hemp.js';
+import { dayOf } from './care.js';
 const uid = () => Math.random().toString(36).slice(2, 9);
-export const newPlant = (o) => ({ id: uid(), nick: '', size: 'M', potCm: null, pot: 'plastica', medium: 'terriccio', light: 'media', room: '', temp: null, hum: null, dormant: false, stage: 1, note: '', log: [], created: Date.now(), ...o });
+export const newPlant = (o) => ({ id: uid(), nick: '', size: 'M', potCm: null, pot: 'plastica', medium: 'terriccio', light: 'media', room: '', temp: null, hum: null, dormant: false, note: '', log: [], created: Date.now(), ...o });
 
 const START = [
   { species: 'dracaena-lemon-lime' }, { species: 'monstera-deliciosa', light: 'alta' }, { species: 'monstera-thai', light: 'alta' },
@@ -20,5 +23,6 @@ function load() {
   return fresh();
 }
 export const db = load();
+for (const p of db.plants) if (byId[p.species]) upgrade(p, dayOf(p.created));
 export let saved = true;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); saved = true; } catch { saved = false; } }
