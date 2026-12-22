@@ -80,3 +80,15 @@ test('le schede vecchie ricevono una fase', () => {
   assert.equal(upgrade(plant(), T).phase, undefined);
 });
 test('conclusa, la pianta non chiede più niente', () => assert.deepEqual(tasksOf(hemp({ phase: 'done' }), T), []));
+
+test('il database non ha doppioni e ogni scheda è completa', () => {
+  assert.equal(new Set(SPECIES.map((s) => s.id)).size, SPECIES.length);
+  assert.equal(new Set(SPECIES.map((s) => s.name)).size, SPECIES.length);
+  for (const s of SPECIES) {
+    const c = s.care;
+    assert.ok(s.latin && s.group && s.tip, s.id);
+    assert.ok(['bassa', 'media', 'alta'].includes(c.light) || s.hemp, s.id);
+    assert.ok(c.water.every((d) => d > 0) && c.temp[0] < c.temp[1] && c.feed > 0, s.id);
+    assert.ok([true, false, null].includes(c.toxic), s.id);
+  }
+});

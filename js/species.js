@@ -1,3 +1,5 @@
+import { ALTRE } from './species-altre.js';
+
 // Database delle specie. `rig` descrive il disegno, `pal` i colori, `care` le esigenze.
 // care.water = giorni indicativi fra un'annaffiatura e l'altra [estate, inverno] per un
 // vaso medio in terriccio e luce buona: è un punto di partenza, il dito nel terriccio decide.
@@ -128,15 +130,19 @@ const H = (id, name, kind, rig, pal, care, tip, extra = {}) => ({ id: 'canapa-' 
 const CANAPA = [
   H('autofiorente', 'Autofiorente', 'Autofiorenti', { h: 92, nodes: 5, branch: [14, 34], blade: ['canapa', { n: 7, w: 0.085 }] }, hempPal('#4a9e48', '#1f6236', '#8bcb62'), { water: [4, 6], feed: 14 }, 'Fiorisce per età e non per ore di luce. Ha poco tempo per riprendersi dagli stress: niente rinvasi tardivi.', { auto: true, latin: 'Cannabis sativa, ibrido ruderalis' }),
   H('auto-xl', 'Autofiorente XL', 'Autofiorenti', { h: 126, nodes: 7, branch: [16, 44], blade: ['canapa', { n: 7, w: 0.075 }] }, hempPal('#439748', '#1a5c36', '#82c55f'), { water: [4, 6], feed: 12 }, 'Più alta e più lenta delle autofiorenti classiche: dalle subito il vaso definitivo.', { auto: true, pace: 1.25, latin: 'Cannabis sativa, ibrido ruderalis' }),
+  H('auto-cbd', 'Autofiorente CBD', 'Autofiorenti', { h: 100, nodes: 6, branch: [15, 38], blade: ['canapa', { n: 7, w: 0.07 }], budPal: bud('#a5cc72', '#d6eaa6', '#e2a24a') }, hempPal('#5aa556', '#276c40', '#9bd276'), { water: [4, 6] }, 'Ricca di CBD: tieni da parte cartellino e documenti del seme certificato.', { auto: true, latin: 'Cannabis sativa, ibrido ruderalis' }),
+  H('auto-viola', 'Autofiorente viola', 'Autofiorenti', { h: 90, nodes: 5, branch: [14, 34], blade: ['canapa', { n: 7, w: 0.09 }], budPal: bud('#8a4f8f', '#c18bd0', '#f0a24a', '#472560') }, G('#3f7a4c', '#2b2f52', '#8a78b0', '#c9b7e2', '#fff', '#7a5a86'), { water: [4, 6] }, 'Verde da giovane, si colora verso la fine.', { auto: true, latin: 'Cannabis sativa, ibrido ruderalis' }),
+  H('ruderalis', 'Ruderalis', 'Autofiorenti', { h: 66, nodes: 4, len: [24, 34], branch: [8, 18], blade: ['canapa', { n: 5, w: 0.11, teeth: 5 }], bud: 0.7 }, hempPal('#5f9a4a', '#2c6037', '#9cc868'), { water: [4, 7] }, 'L’antenata selvatica delle autofiorenti: piccola, rustica e precoce.', { auto: true, pace: 0.9, latin: 'Cannabis sativa, tipo ‘ruderalis’' }),
   H('indica', 'A dominanza indica', 'Fotoperiodiche', { h: 96, nodes: 6, len: [30, 46], branch: [22, 54], blade: ['canapa', { n: 7, w: 0.115, teeth: 6 }], bud: 1.12 }, hempPal('#2f7a42', '#0f4a30', '#64aa58'), { water: [5, 7], hum: 40 }, 'Folta e compatta: lascia circolare l’aria tra le foglie.', { latin: "Cannabis sativa, tipo 'indica'" }),
   H('sativa', 'A dominanza sativa', 'Fotoperiodiche', { h: 168, nodes: 8, len: [32, 46], branch: [18, 52], angle: 0.72, blade: ['canapa', { n: 9, w: 0.052, teeth: 8 }], bud: 0.95 }, hempPal('#5aab4c', '#2b703a', '#9ad468'), { water: [4, 6], hum: 50 }, 'Cresce molto in altezza: controlla lo spazio sotto la lampada.', { latin: "Cannabis sativa, tipo 'sativa'", pace: 1.3 }),
   H('ibrida', 'Ibrida bilanciata', 'Fotoperiodiche', { h: 128, nodes: 7 }, hempPal('#3f9148', '#175a36', '#7bc05f'), { water: [4, 7] }, 'Via di mezzo per altezza e consumi.'),
   H('cbd', 'Canapa light (CBD)', 'Canapa light', { h: 138, nodes: 8, branch: [20, 50], blade: ['canapa', { n: 7, w: 0.07 }], budPal: bud('#a5cc72', '#cfe79c', '#e2a24a') }, hempPal('#549f55', '#256a40', '#93cc72'), { water: [4, 6] }, 'Tieni sempre da parte cartellino e documenti del seme certificato.'),
   H('viola', 'Genetica viola', 'Genetiche particolari', { h: 108, nodes: 6, blade: ['canapa', { n: 7, w: 0.095 }], budPal: bud('#7b4f9a', '#b58bd0', '#f0a24a', '#3f2560') }, G('#57527f', '#2b2350', '#8c7fb8', '#c9b7e2', '#fff', '#7a5a86'), { water: [5, 7] }, 'Il viola viene dagli antociani, e si accentua con notti più fresche.'),
+  H('variegata', 'Variegata', 'Genetiche particolari', { h: 104, nodes: 6, blade: ['canapa', { n: 7, w: 0.09, vari: 1 }] }, { ...hempPal('#469c4c', '#1c6238', '#8bcc66'), patch: '#f4f1d2' }, { water: [5, 7] }, 'Le parti chiare non fanno fotosintesi: cresce più lenta e si scotta prima.'),
   H('ducksfoot', 'Ducksfoot', 'Genetiche particolari', { h: 112, nodes: 6, len: [28, 42], blade: 'anatra' }, hempPal('#3b8f52', '#17573b', '#79bd69'), { water: [5, 7] }, 'Foglie palmate e fuse, come una zampa d’anatra.'),
   H('freakshow', 'Freakshow', 'Genetiche particolari', { h: 116, nodes: 6, len: [32, 48], blade: 'felce' }, hempPal('#4c9d4a', '#1d6238', '#8bcb66'), { water: [4, 6] }, 'Foglie suddivise come quelle di una felce.'),
   H('abc', 'Australian Bastard', 'Genetiche particolari', { h: 92, nodes: 8, len: [16, 23], branch: [18, 44], blade: 'trifoglio', bud: 0.75 }, hempPal('#4fa653', '#1d6a3e', '#a0dc78'), { water: [5, 8] }, 'Foglioline piccole, lisce e lucide: quasi non sembra canapa.'),
 ];
 
-export const SPECIES = [...CASA.map((s) => ({ ...s, kind: 'casa' })), ...CANAPA.map((s) => ({ ...s, kind: 'canapa' }))];
+export const SPECIES = [...CASA.concat(ALTRE).map((s) => ({ ...s, kind: 'casa' })), ...CANAPA.map((s) => ({ ...s, kind: 'canapa' }))];
 export const byId = Object.fromEntries(SPECIES.map((s) => [s.id, s]));

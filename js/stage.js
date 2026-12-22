@@ -5,16 +5,16 @@ import { paintBackdrop } from './backdrop.js';
 
 const rigs = new Map(), poses = new Map(), scenes = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const seen = new IntersectionObserver((es) => es.forEach((e) => { const s = e.target._scene; if (s) { s.on = e.isIntersecting; s.dirty = true; } }), { rootMargin: '80px' });
+const seen = new IntersectionObserver((es) => es.forEach((e) => { const s = e.target._scene; if (!s) return; s.on = e.isIntersecting; if (s.on) { s.rig = s.rig || rigOf(s); fit(s); } }), { rootMargin: '80px' });
 const sizes = new ResizeObserver((es) => es.forEach((e) => fit(e.target._scene)));
 
 function rigOf(o) {
   const k = [o.species, o.seed, o.size, o.pot, o.stage].join('|');
-  if (!rigs.has(k)) { if (rigs.size > 90) rigs.clear(); rigs.set(k, buildRig(byId[o.species], o)); }
+  if (!rigs.has(k)) { if (rigs.size > 160) rigs.clear(); rigs.set(k, buildRig(byId[o.species], o)); }
   return rigs.get(k);
 }
 function fit(s) {
-  if (!s) return;
+  if (!s || !s.on) return; // fuori vista: niente disegno e niente memoria
   const r = s.el.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
   if (!r.width) return;
   s.w = r.width; s.h = r.height; s.d = d;
@@ -25,10 +25,10 @@ function fit(s) {
 
 /* opts: { species, seed, size, pot, stage, style, pose, key, hero, hour, still, zz } */
 export function mount(el, opts) {
-  const s = { el, ...opts, rig: rigOf(opts), on: false, dirty: true };
+  const s = { el, ...opts, rig: null, on: false, dirty: true };
   if (opts.key && !poses.has(opts.key)) poses.set(opts.key, { ...opts.pose, lift: 0 });
   s.cur = opts.key ? poses.get(opts.key) : { ...opts.pose, lift: 0 };
-  el._scene = s; scenes.add(s); seen.observe(el); sizes.observe(el); fit(s);
+  el._scene = s; scenes.add(s); seen.observe(el); sizes.observe(el);
   return s;
 }
 export function clearStage() { for (const s of scenes) { seen.unobserve(s.el); sizes.unobserve(s.el); } scenes.clear(); }

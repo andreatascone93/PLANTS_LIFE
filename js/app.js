@@ -115,12 +115,16 @@ ${[...days].map(([d, l]) => `<section class="day"><h2>${cap(d - today === 1 ? 'd
   },
 
   erbario() {
+    const groups = [...new Set(SPECIES.filter((s) => state.kind === 'tutte' || s.kind === state.kind).map((s) => s.group))].sort((a, b) => a.localeCompare(b, 'it'));
     const k = state.kind, q = state.q.toLowerCase();
-    const list = SPECIES.filter((s) => (k === 'tutte' || s.kind === k) && (!q || `${s.name} ${s.latin} ${s.group}`.toLowerCase().includes(q)));
+    const list = SPECIES.filter((s) => (k === 'tutte' || s.kind === k) && (!state.group || s.group === state.group) && state.need.every((n) => NEEDS[n][1](s)) && (!q || `${s.name} ${s.latin} ${s.group}`.toLowerCase().includes(q)));
     return `<header class="top"><div><h1>Erbario</h1><p class="soft">${SPECIES.length} piante illustrate. Aprine una e portala nella serra.</p></div></header>
 <label>Cerca<input id="q" type="search" value="${esc(state.q)}" placeholder="Per esempio monstera, succulente, autofiorenti" autocomplete="off"></label>
 <div class="seg">${[['tutte', 'Tutte'], ['casa', 'Da appartamento'], ['canapa', 'Canapa']].map(([v, t]) => `<button data-act="kind" data-v="${v}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>
-<div class="grid">${list.map((s) => `<a class="plate" href="#specie-${s.id}">${cv('species', s.id)}<strong>${s.name}</strong><i>${s.group}</i></a>`).join('') || '<p>Nessuna pianta con questo nome.</p>'}</div>`;
+<div class="sift"><label>Gruppo<select id="group"><option value="">Tutti i gruppi</option>${groups.map((g) => `<option ${g === state.group ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+<div class="seg">${k === 'canapa' ? '' : Object.entries(NEEDS).map(([v, [t]]) => `<button data-act="need" data-v="${v}" aria-pressed="${state.need.includes(v)}">${t}</button>`).join('')}</div></div>
+<p class="soft" aria-live="polite">${list.length === 1 ? '1 pianta' : `${list.length} piante`}</p>
+<div class="grid">${list.map((s) => `<a class="plate" href="#specie-${s.id}">${cv('species', s.id)}<strong>${s.name}</strong><i>${s.group}</i></a>`).join('') || '<p>Nessuna pianta con queste caratteristiche. Prova a togliere un filtro.</p>'}</div>`;
   },
 
   specie(id) {
@@ -131,7 +135,7 @@ ${[...days].map(([d, l]) => `<section class="day"><h2>${cap(d - today === 1 ? 'd
 <div class="stack"><section class="panel"><dl class="facts">
 ${s.hemp ? `<div><dt>Ciclo dal seme</dt><dd>circa ${Math.round(PHASES.reduce((n, _, i) => n + phaseInfo({ species: id }, i).days, 0) / 7)} settimane</dd></div><div><dt>Acqua</dt><dd>ogni 3-4 giorni, secondo la fase</dd></div>` : `<div><dt>Acqua d’estate</dt><dd>ogni ${c.water[0]} giorni</dd></div><div><dt>Acqua d’inverno</dt><dd>ogni ${c.water[1]} giorni</dd></div>`}
 <div><dt>Prima deve asciugare</dt><dd>${c.dry}</dd></div><div><dt>Luce</dt><dd>${c.light}</dd></div><div><dt>Temperatura</dt><dd>${c.temp[0]}-${c.temp[1]} °C</dd></div>
-<div><dt>Umidità</dt><dd>${s.hemp ? 'dal 75% al 40%, calando' : `sopra il ${c.hum}%`}</dd></div><div><dt>Concime</dt><dd>${s.hemp ? 'una volta sì e una no, dalla crescita alla fioritura' : `ogni ${c.feed} giorni, da marzo a ottobre`}</dd></div><div><dt>Se ingerita</dt><dd>${c.toxic ? 'tossica' : 'non tossica'}</dd></div></dl></section>
+<div><dt>Umidità</dt><dd>${s.hemp ? 'dal 75% al 40%, calando' : `sopra il ${c.hum}%`}</dd></div><div><dt>Concime</dt><dd>${s.hemp ? 'una volta sì e una no, dalla crescita alla fioritura' : `ogni ${c.feed} giorni, da marzo a ottobre`}</dd></div><div><dt>Se ingerita</dt><dd>${c.toxic == null ? 'da verificare: nel dubbio, tienila lontana da bambini e animali' : c.toxic ? 'tossica' : 'non tossica'}</dd></div></dl></section>
 ${s.hemp ? `<section class="panel"><h2>Le fasi</h2><div class="phases">${PHASES.map((f, i) => `<div>${cv('phase', `${id}|${id}|${i}|${SPECIES.indexOf(s) % 6}`)}<strong>${f.name}</strong><small>circa ${phaseInfo({ species: id }, i).days} giorni</small></div>`).join('')}</div></section><section class="panel"><p>Prima di coltivare controlla la legge del tuo Paese. In Italia, senza autorizzazione, coltivare cannabis è in linea di principio un reato, anche in casa.</p></section>` : ''}
 <section class="panel"><p>${s.tip}</p><p class="soft" style="margin-top:10px"><small>I giorni sono indicativi, per un vaso medio. L’app li adatta a vaso, luce, stagione e clima della tua pianta.</small></p></section></div>`;
   },
@@ -192,7 +196,13 @@ function form(p, fresh) {
 }
 
 /* ---------- stato e navigazione ---------- */
-const state = { mix: null, kind: 'tutte', q: '', draft: null, id: null };
+// Filtri dell'erbario: etichetta e condizione.
+const NEEDS = {
+  ombra: ['Poca luce', (s) => s.care.light === 'bassa'],
+  sete: ['Bevono poco', (s) => !s.hemp && s.care.water[0] >= 12],
+  sicure: ['Non tossiche', (s) => s.care.toxic === false],
+};
+const state = { mix: null, kind: 'tutte', group: '', need: [], q: '', draft: null, id: null };
 function dueNow() {
   const today = dayOf();
   return db.plants.flatMap((p) => tasksOf(p, today).filter((t) => t.due <= today).map((t) => ({ ...t, plant: p.id }))).sort((a, b) => b.late - a.late);
@@ -261,7 +271,8 @@ const ACT = {
     const i = db.plants.findIndex((p) => p.id === b.dataset.id), [p] = db.plants.splice(i, 1); save(); location.hash = '#serra';
     toast(`${nameOf(p)} non è più nella serra.`, () => { db.plants.splice(i, 0, p); commit(); });
   },
-  kind(b) { state.kind = b.dataset.v; render(); },
+  kind(b) { state.kind = b.dataset.v; state.group = ''; if (state.kind === 'canapa') state.need = []; render(); },
+  need(b) { const v = b.dataset.v; state.need = state.need.includes(v) ? state.need.filter((n) => n !== v) : [...state.need, v]; render(); },
   style(b) { db.settings.style = b.dataset.v; const y = scrollY; commit(); scrollTo(0, y); },
   async notify() { try { await Notification.requestPermission(); const r = await navigator.serviceWorker?.ready; await r?.periodicSync?.register('cure', { minInterval: 12 * 36e5 }); } catch { /* il browser non lo consente */ } render(); },
   ics() { if (db.plants.length) download('plants-life.ics', toICS(planOf(db.plants), (id) => nameOf(plantOf(id)), db.settings.hour), 'text/calendar'); else toast('La serra è vuota.'); },
@@ -288,6 +299,7 @@ document.addEventListener('input', (e) => {
   else if (t.form?.dataset.form === 'plant') state.draft = { for: t.form.dataset.draft, v: read(t.form) };
 });
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'group') { state.group = e.target.value; render(); $('#group').focus(); }
   if (e.target.id === 'hour') { db.settings.hour = +e.target.value; save(); }
   if (e.target.id === 'file' && e.target.files[0]) {
     const old = { plants: db.plants, settings: db.settings };
@@ -338,6 +350,6 @@ let openDay = dayOf();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dayOf() !== openDay) { openDay = dayOf(); if (!$('form[data-form=plant]')) render(); } });
 if ('serviceWorker' in navigator && window.top === window && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-window.claude?.hot?.snapshot?.(() => ({ draft: state.draft, q: state.q, kind: state.kind }));
+window.claude?.hot?.snapshot?.(() => ({ draft: state.draft, q: state.q, kind: state.kind, group: state.group, need: state.need }));
 const boot = (d) => { Object.assign(state, d || {}); render(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot();

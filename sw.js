@@ -1,6 +1,6 @@
-const V = 'plantslife-app-2';
+const V = 'plantslife-app-3';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'fonts/figtree.woff2', 'fonts/yeseva-one.woff2', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['app', 'backdrop', 'blades', 'care', 'engine', 'hemp', 'species', 'stage', 'store'].map((f) => `js/${f}.js`)];
+  ...['app', 'backdrop', 'blades', 'care', 'engine', 'hemp', 'species', 'species-altre', 'stage', 'store'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('plantslife-app') && n !== V).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 // Prima la rete, così gli aggiornamenti arrivano subito; la copia locale serve senza connessione.

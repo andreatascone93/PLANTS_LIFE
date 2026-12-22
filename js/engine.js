@@ -91,7 +91,19 @@ const HABITS = {
         add.leaf({ stem: st, s: lerp(o.from ?? 0.2, 1, t), a: side * lerp(o.a?.[0] ?? 1.15, o.a?.[1] ?? 0.4, t) + (r() - 0.5) * 0.25, pet: lerp(o.pet[0], o.pet[1], 1 - t), len: lerp(o.len[0], o.len[1], Math.sin(PI * (0.25 + 0.55 * (1 - t)))),
           ba: side * (o.ba ?? 0.35) * (0.7 + r() * 0.6), side, z: (i % 3 === 0 ? 0.35 : -0.15) + r() * 0.4 + (1 - t) * 0.1, blade: o.blade, tilt: 0.68 + r() * 0.32, pg: 0.1, bg: o.bg ?? 0.2, pw: o.pw || 2.2 });
       }
+      const deco = o.blooms || o.fruits;
+      if (deco) for (let i = 0; i < Math.ceil(deco.n / (o.stems || [0]).length); i++) {
+        const side = (i + c) % 2 ? 1 : -1;
+        if (o.fruits) add.leaf({ stem: st, s: 0.55 + r() * 0.38, a: side * (1.3 + r() * 0.4), pet: 13 + r() * 10, len: deco.len, ba: side * 0.9, side, z: 0.9 + i * 0.01, blade: ['simple', { shape: 'ellipse', w: 1.5, veins: 0 }], pal: deco.pal, tilt: 1, pg: 0.5, bg: 0, pw: 1.1, bloom: 1 });
+        else add.leaf({ stem: st, s: 0.72 + r() * 0.28, a: side * (0.25 + r() * 0.8), pet: 9 + r() * 9, len: deco.len, ba: 0, side, z: 0.9 + i * 0.01, blade: deco.blade, pal: deco.pal, tilt: 1, pg: 0.05, bg: 0, pw: 1.2, bloom: 1 });
+      }
     });
+  },
+  // Pale di opunzia: ogni articolo nasce dalla cima di un altro.
+  pale(o, r, add) {
+    const pad = (parent, s, h, L, z) => { const st = add.stem({ parent, s, x: 0, y: 3, h, len: L * 0.93, w: 3, w1: 3, kind: 'nodo', flex: 0.12, z: -0.4 }); add.leaf({ stem: st, s: 0, a: 0, pet: 0, len: L, ba: 0, side: h < 0 && parent != null ? -1 : 1, z, blade: o.blade, tilt: 0.98, bg: 0, stiff: 0.25, pw: 0 }); return st; };
+    const a = pad(null, 0, UP + 0.03, o.len * 1.15, 0.1), b = pad(a, 0.98, -0.5, o.len, 0), c = pad(a, 0.95, 0.62, o.len * 0.92, 0.2);
+    pad(b, 0.98, 0.3, o.len * 0.7, 0.05); pad(b, 0.8, -0.85, o.len * 0.6, 0.06); pad(c, 0.98, -0.2, o.len * 0.62, 0.25);
   },
   // Rampicante su palo di cocco.
   pole(o, r, add) {
@@ -122,6 +134,8 @@ const HABITS = {
         const t = (k + 0.4) / o.n, s2 = k % 2 ? 1 : -1;
         add.leaf({ stem: st, s: t, a: s2 * (0.9 + r() * 0.3), pet: o.pet || 4, len: lerp(o.len[1], o.len[0], t) * (0.85 + r() * 0.3), ba: 0, side: s2, z: 1 + r() * 0.4, blade: o.blade, tilt: 0.8 + r() * 0.2, pg: 0.1, bg: 0.1, pw: 1, lite: o.lite });
       }
+      if (o.tips && i % 2 === 0) add.leaf({ stem: st, s: 1, a: 0, pet: 2, len: o.tips.len, ba: 0, side, z: 1.5, blade: o.tips.blade, pal: o.tips.pal, tilt: 1, bg: 0, pw: 1, bloom: 1 });
+      if (o.umbels && i % 2 === 0) for (let k = 0; k < 9; k++) add.leaf({ stem: st, s: 0.5, a: side * (0.3 + k * 0.24), pet: 9 + (k % 3) * 4, len: o.umbels.len, ba: 0, side, z: 1.5 + k * 0.01, blade: 'fiore5', pal: o.umbels.pal, tilt: 1, pg: 0, bg: 0, pw: 0.7, bloom: 1 });
     }
     if (o.crown) HABITS.clump({ n: o.crown, pet: [10, 24], len: o.len, spread: 1.2, base: 18, blade: o.blade, pw: 1.2 }, r, add);
   },
@@ -140,6 +154,7 @@ const HABITS = {
     }
   },
   cactus(o, r, add) {
+    if (o.ball) { add.stem({ x: 0, y: 4, h: UP, len: o.h, w: 58, w1: 58, kind: 'palla', flex: 0 }); return; }
     const m = add.stem({ x: 0, y: 3, h: UP, len: o.h, w: 34, w1: 27, kind: 'cactus', flex: 0.07 });
     for (const [s, a, L] of o.arms || []) add.stem({ parent: m, s, h: a, len: L, w: 17, w1: 14, kind: 'cactus', flex: 0.1, bend: -a, z: -0.1 });
     add.leaf({ stem: m, s: 0.99, a: -0.35, pet: 0, len: 15, ba: 0, side: -1, z: 1, blade: 'orchidea', pal: { base: '#f0709a', patch: '#ffd35c', patch2: '#fff1b8', light: '#ff9dbb', vein: '#c94d77' }, tilt: 1, bg: 0, bloom: 1 });
@@ -361,6 +376,7 @@ function drawLeaf(c, l, rig, st, pose) {
 }
 
 function drawStem(c, s, rig, st, pose) {
+  if (s.kind === 'nodo') return;
   const pal = rig.pal, col = { cane: '#a98d5f', coir: '#7a4f2e', vine: pal.stem || pal.light, cactus: pal.base }[s.kind] || pal.stem || pal.base;
   c.beginPath(); taper(c, s.sp, s.w, s.w1);
   c.fillStyle = col; c.fill();
@@ -377,6 +393,19 @@ function drawStem(c, s, rig, st, pose) {
     c.save(); c.clip(); c.strokeStyle = '#6e5836'; c.lineWidth = 0.9;
     for (let i = 1; i < 26; i++) { const [x, y] = at(s.sp, i / 26); c.beginPath(); c.moveTo(x - s.w, y + 1); c.quadraticCurveTo(x, y - 2, x + s.w, y + 1); c.stroke(); }
     c.fillStyle = 'rgba(50,34,14,.3)'; c.beginPath(); line(c, s.sp.map(([x, y]) => [x + s.w * 0.12, y]).concat(s.sp.map(([x, y]) => [x + s.w, y]).reverse())); c.fill(); c.restore();
+  } else if (s.kind === 'palla') {
+    const [x, y] = [a[0], a[1]], R = s.w / 2, Y = y - R * 0.86;
+    const ball = () => { c.beginPath(); c.ellipse(x, Y, R, R * 0.98, 0, 0, 7); };
+    c.beginPath(); c.ellipse(x, Y, R, R * 0.98, 0, 0, 7); c.fill();
+    for (let i = -6; i <= 6; i++) { // costole e file di spine
+      const k = Math.sin((i / 6) * 1.45);
+      c.beginPath(); c.ellipse(x, Y, Math.abs(k) * R || 0.1, R * 0.97, 0, k < 0 ? PI / 2 : -PI / 2, k < 0 ? PI * 1.5 : PI / 2);
+      c.strokeStyle = i % 2 ? pal.dark : pal.light; c.globalAlpha = 0.45; c.lineWidth = 1.7; c.stroke(); c.globalAlpha = 1;
+      if (i % 2 === 0) for (let j = -4; j <= 4; j++) { const q = j / 5, X = x + k * R * Math.sqrt(1 - q * q), V = Y + q * R; c.strokeStyle = pal.vein; c.lineWidth = 0.8; c.beginPath(); for (const w of [-0.9, -0.3, 0.3, 0.9]) { c.moveTo(X, V); c.lineTo(X + Math.sin(w) * 5, V - Math.cos(w) * 5); } c.stroke(); }
+    }
+    c.fillStyle = '#fbeeb0'; c.beginPath(); c.ellipse(x, Y - R * 0.9, R * 0.34, R * 0.11, 0, 0, 7); c.fill();
+    if (st.ink) { ball(); c.strokeStyle = st.ink; c.lineWidth = st.inkW || 0.8; c.stroke(); }
+    return;
   } else if (s.kind === 'cactus') {
     c.beginPath(); c.arc(z[0], z[1], s.w1 / 2, 0, 7); c.fill();
     for (const k of [-0.32, -0.11, 0.11, 0.32]) {

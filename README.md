@@ -18,6 +18,7 @@ Non c'è nessuna compilazione e nessuna dipendenza da installare.
 | File | Contenuto |
 | --- | --- |
 | `js/species.js` | Database: disegno, colori ed esigenze di ogni specie |
+| `js/species-altre.js` | Altre 71 piante da appartamento, in forma compatta |
 | `js/blades.js` | Forme delle foglie |
 | `js/engine.js` | L'unico script che anima e dipinge tutte le piante, nei tre stili |
 | `js/care.js` | Routine, stato di salute, calendario `.ics` |
@@ -25,7 +26,11 @@ Non c'è nessuna compilazione e nessuna dipendenza da installare.
 | `js/backdrop.js`, `js/stage.js` | Sfondo della serra e collegamento ai canvas |
 | `js/app.js`, `js/store.js` | Pagine e dati salvati |
 
-Per aggiungere una specie basta una voce in `js/species.js`.
+Per aggiungere una specie basta una voce in `js/species.js` o `js/species-altre.js`.
+
+## Tossicità
+
+Per le specie di `js/species-altre.js` la voce «non tossica» compare solo se almeno una di queste liste nomina la specie o il suo genere: [ASPCA](https://www.aspca.org/news/are-succulents-safe-have-around-pets), [Clemson](https://hgic.clemson.edu/pet-safe-indoor-houseplants-whats-safe-for-cats-and-dogs/), [Tennessee](https://uthort.tennessee.edu/wp-content/uploads/sites/228/2025/10/W1128C.pdf), [Mahoney's](https://www.mahoneysgarden.com/wp-content/uploads/2023/09/Safe-Toxic-Plant-Lists-Cats.pdf), [Sunnyside](https://sunnysidenursery.squarespace.com/s/Pet-friendly-Houseplants-PDF.pdf), [Cornell Farms](https://cornellfarms.com/blogs/houseplants/pet-friendly-plant-list). Senza conferma l'app scrive «da verificare».
 
 ## Fonti per le cure
 
